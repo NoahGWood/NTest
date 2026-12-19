@@ -13,6 +13,7 @@
 
 #include <AnsiColor.h>
 
+#include <atomic>
 #include <functional>
 #include <iostream>
 #include <sstream>
@@ -75,13 +76,25 @@ namespace NTest {
         std::cout << NTEST_COLOR(yellow)("[EXPECT FAIL] ") << fail << "\n";
     }
 
+    // Failed CHECKs in the running test. Atomic: a test may check from threads.
+    inline std::atomic<int>& CHECK_FAILURES() {
+        static std::atomic<int> failures{0};
+        return failures;
+    }
+
+    inline void CHECK_FAIL(const std::exception& exc) {
+        ++CHECK_FAILURES();
+        std::cout << NTEST_COLOR(red)("[CHECK FAIL] ") << exc.what() << "\n";
+    }
+
     // =========================
     // Runner
     // =========================
 
     // Assertion semantics:
     // - REQUIRE / ASSERT abort the current test by throwing
-    // - EXPECT logs a failure and continues execution
+    // - CHECK logs a failure, continues, and fails the test when it ends
+    // - EXPECT only logs a failure: the test can still pass
     // - All exceptions are caught by the runner
     inline int run_all() {
         std::cout << NTEST_COLOR(bold)(NTEST_COLOR(cyan)("NTest Framework\n"))
@@ -92,7 +105,13 @@ namespace NTest {
 
         for (auto* test : REGISTRY()) {
             try {
+                CHECK_FAILURES() = 0;
                 test->func();
+                const int checks = CHECK_FAILURES();
+                if (checks > 0) {
+                    throw std::runtime_error(std::to_string(checks) +
+                                             " failed check(s)");
+                }
                 if (test->expect_fail) {
                     std::cout << "[UNEXPECTED PASS] " << test->name << "\n";
                     ++failed;
@@ -186,7 +205,25 @@ namespace NTest {
             NTest::FAIL(#a " != " #b, __FILE__, __LINE__); \
     } while (0)
 
-// ----- Non-fatal assertions -----
+// ----- Checks: the test fails, but runs to its end -----
+
+#define NTEST_CHECK_(...)                   \
+    do {                                    \
+        try {                               \
+            __VA_ARGS__;                    \
+        } catch (const std::exception& e) { \
+            NTest::CHECK_FAIL(e);           \
+        }                                   \
+    } while (0)
+
+#define CHECK(cond) NTEST_CHECK_(REQUIRE(cond))
+#define CHECK_FALSE(cond) NTEST_CHECK_(REQUIRE(!(cond)))
+#define CHECK_EQ(a, b) NTEST_CHECK_(REQUIRE_EQ(a, b))
+#define CHECK_NE(a, b) NTEST_CHECK_(REQUIRE_NE(a, b))
+#define CHECK_THROW(expr) NTEST_CHECK_(REQUIRE_THROW(expr))
+#define CHECK_NO_THROW(expr) NTEST_CHECK_(REQUIRE_NO_THROW(expr))
+
+// ----- Non-fatal assertions (log only) -----
 
 #define EXPECT(cond)                        \
     do {                                    \

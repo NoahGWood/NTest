@@ -11,7 +11,7 @@ Minimal, dependency-free, and CI-friendly.
 
 - Dual-header design
 - Automatic test registration
-- Fatal (`REQUIRE`) and non-fatal (`EXPECT`) assertions
+- Fatal (`REQUIRE`), continuing (`CHECK`) and log-only (`EXPECT`) assertions
 - Expected-failure support (for framework self-testing)
 - Robust exception handling (std + non-std)
 - ANSI-colored terminal output (no external dependencies)
@@ -27,7 +27,8 @@ NTest follows a simple model:
 | ---------- | -------------------------------------------- |
 | `REQUIRE`  | Fails the current test immediately (fatal)   |
 | `ASSERT_*` | Alias for `REQUIRE` (backward compatibility) |
-| `EXPECT`   | Logs failure but continues test execution    |
+| `CHECK`    | Continues, then fails the test when it ends  |
+| `EXPECT`   | Only logs: the test can still pass           |
 
 All exceptions thrown inside tests are caught by the runner.
 Failures never stop the test suite.
@@ -42,7 +43,8 @@ Failures never stop the test suite.
 
 TEST(MyFirstTest) {
     REQUIRE(1 + 1 == 2);
-    EXPECT(false);  // logs but continues
+    CHECK(2 + 2 == 4);  // if false: continues, then fails the test
+    EXPECT(false);      // logs only
 }
 ```
 

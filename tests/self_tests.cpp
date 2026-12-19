@@ -57,6 +57,36 @@ TEST(ExpectDoesNotAbort) {
 }
 
 // ======================================================
+// CHECK behavior (continues, then fails the test)
+// ======================================================
+
+static int check_hit_count = 0;
+
+TEST_EXPECT_FAIL(CheckFailsTheTest) {
+    CHECK(false);
+    check_hit_count++;  // must still run
+    CHECK_EQ(1, 2);
+    check_hit_count++;
+}
+
+TEST(CheckDidContinue) { REQUIRE_EQ(check_hit_count, 2); }
+
+TEST_EXPECT_FAIL(CheckFalseFails) { CHECK_FALSE(true); }
+TEST_EXPECT_FAIL(CheckNeFails) { CHECK_NE(1, 1); }
+TEST_EXPECT_FAIL(CheckThrowFails) { CHECK_THROW((void)0); }
+TEST_EXPECT_FAIL(CheckNoThrowFails) { CHECK_NO_THROW(throw 42); }
+
+// Also shows that earlier failures don't leak into the next test.
+TEST(PassingChecksPass) {
+    CHECK(true);
+    CHECK_FALSE(false);
+    CHECK_EQ(1, 1);
+    CHECK_NE(1, 2);
+    CHECK_THROW(throw 42);
+    CHECK_NO_THROW((void)0);
+}
+
+// ======================================================
 // REQUIRE stops execution (verified indirectly)
 // ======================================================
 
